@@ -1,0 +1,433 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local visitedPositions = {}
+local isActive = false
+local flySpeed = 15
+local collected = 0
+local startTime = 0
+local antiAfkEnabled = false
+local autoResetEnabled = false
+local coinAuraEnabled = false
+local twoLifeEnabled = false
+local coinAuraCooldown = 0
+local enlargedCoins = {}
+
+player.CharacterAdded:Connect(function(char)
+	character = char
+	rootPart = char:WaitForChild("HumanoidRootPart")
+	visitedPositions = {}
+	enlargedCoins = {}
+end)
+
+local clickSound = Instance.new("Sound")
+clickSound.SoundId = "rbxassetid://357129343"
+clickSound.Volume = 0.3
+clickSound.Parent = SoundService
+
+local hoverSound = Instance.new("Sound")
+hoverSound.SoundId = "rbxassetid://2453140106"
+hoverSound.Volume = 0.2
+hoverSound.Parent = SoundService
+
+local function playClickSound()
+	local sound = clickSound:Clone()
+	sound.Parent = workspace
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 2)
+end
+
+local function playHoverSound()
+	local sound = hoverSound:Clone()
+	sound.Parent = workspace
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 2)
+end
+
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.Name = "psycho farm"
+gui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 200, 0, 290)
+frame.Position = UDim2.new(0.5, -100, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+frame.BackgroundTransparency = 0.3
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+local scrollFrame = Instance.new("ScrollingFrame", frame)
+scrollFrame.Size = UDim2.new(1, -12, 1, -40)
+scrollFrame.Position = UDim2.new(0, 6, 0, 35)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 4
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 350)
+
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = Color3.fromRGB(82, 82, 82)
+stroke.Thickness = 2
+
+task.spawn(function()
+    local hue = 0
+    while frame.Parent do
+        hue = (hue + 0.01) % 1
+        stroke.Color = Color3.fromHSV(hue, 1, 1)
+        task.wait(0.05)
+    end
+end)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1, -12, 0, 28)
+title.Position = UDim2.new(0, 6, 0, 5)
+title.Text = "Psycho farm"
+title.TextColor3 = Color3.fromRGB(220, 220, 220)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+
+task.spawn(function()
+    local hue = 0
+    while title.Parent do
+        hue = (hue + 0.01) % 1
+        title.TextColor3 = Color3.fromHSV(hue, 1, 1)
+        task.wait(0.1)
+    end
+end)
+
+local separator = Instance.new("Frame", frame)
+separator.Size = UDim2.new(1, -12, 0, 1)
+separator.Position = UDim2.new(0, 6, 0, 35)
+separator.BackgroundColor3 = Color3.fromRGB(82, 82, 82)
+separator.BorderSizePixel = 0
+
+local buttonAnimating = {}
+
+local function animateButton(btn)
+	btn.MouseEnter:Connect(function()
+		playHoverSound()
+		if not buttonAnimating[btn] then
+			TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(60, 60, 60)}):Play()
+		end
+	end)
+	
+	btn.MouseLeave:Connect(function()
+		if not buttonAnimating[btn] then
+			TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(82, 82, 82)}):Play()
+		end
+	end)
+	
+	btn.MouseButton1Down:Connect(function()
+		if not buttonAnimating[btn] then
+			buttonAnimating[btn] = true
+			local size = btn.Size
+			local originalSize = size
+			local originalPos = btn.Position
+			
+			TweenService:Create(btn, TweenInfo.new(0.1), {
+				Size = size - UDim2.new(0, 4, 0, 4),
+				Position = originalPos + UDim2.new(0, 2, 0, 2)
+			}):Play()
+			
+			task.wait(0.1)
+			
+			TweenService:Create(btn, TweenInfo.new(0.1), {
+				Size = originalSize,
+				Position = originalPos
+			}):Play()
+			
+			task.wait(0.1)
+			buttonAnimating[btn] = false
+		end
+	end)
+	
+	btn.MouseButton1Click:Connect(function()
+		playClickSound()
+	end)
+end
+
+local function makeButton(y, text)
+	local btn = Instance.new("TextButton", scrollFrame)
+	btn.Size = UDim2.new(0, 160, 0, 24)
+	btn.Position = UDim2.new(0, 0, 0, y)
+	btn.Text = text
+	btn.BackgroundColor3 = Color3.fromRGB(82, 82, 82)
+	btn.BackgroundTransparency = 0.2
+	btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 12
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	animateButton(btn)
+	return btn
+end
+
+local function makeLabel(y, text)
+	local lbl = Instance.new("TextLabel", scrollFrame)
+	lbl.Size = UDim2.new(0, 160, 0, 18)
+	lbl.Position = UDim2.new(0, 0, 0, y)
+	lbl.Text = text
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	return lbl
+end
+
+local toggleBtn = makeButton(10, "Auto: OFF")
+local antiAfkBtn = makeButton(45, "AFK: OFF")
+local autoResetBtn = makeButton(80, "AutoReset: OFF")
+local speedBtn = makeButton(115, "Speed: 15")
+local auraBtn = makeButton(150, "AURA: OFF")
+local twoLifeBtn = makeButton(185, "2LIFE: OFF")
+
+local counterLabel = makeLabel(220, "Candies: 0")
+local timerLabel = makeLabel(240, "Time: 0s")
+local rateLabel = makeLabel(260, "Rate: 0/h")
+
+task.spawn(function()
+    local hue = 0
+    while toggleBtn.Parent do
+        hue = (hue + 0.01) % 1
+        toggleBtn.TextColor3 = Color3.fromHSV(hue, 1, 1)
+        antiAfkBtn.TextColor3 = Color3.fromHSV((hue + 0.2) % 1, 1, 1)
+        autoResetBtn.TextColor3 = Color3.fromHSV((hue + 0.4) % 1, 1, 1)
+        speedBtn.TextColor3 = Color3.fromHSV((hue + 0.6) % 1, 1, 1)
+        auraBtn.TextColor3 = Color3.fromHSV((hue + 0.8) % 1, 1, 1)
+        twoLifeBtn.TextColor3 = Color3.fromHSV((hue + 1.0) % 1, 1, 1)
+        task.wait(0.15)
+    end
+end)
+
+task.spawn(function()
+    local hue = 0
+    while counterLabel.Parent do
+        hue = (hue + 0.005) % 1
+        counterLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
+        timerLabel.TextColor3 = Color3.fromHSV((hue + 0.3) % 1, 1, 1)
+        rateLabel.TextColor3 = Color3.fromHSV((hue + 0.6) % 1, 1, 1)
+        task.wait(0.2)
+    end
+end)
+
+local function applyCoinAura()
+    if not coinAuraEnabled then return end
+    if tick() - coinAuraCooldown < 0.5 then return end
+    coinAuraCooldown = tick()
+    
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and obj.Name == "Coin_Server" then
+            if not enlargedCoins[obj] and obj.Size.Magnitude < 10 then
+                enlargedCoins[obj] = obj.Size
+                obj.Size = obj.Size * 1.2
+                obj.CanCollide = false
+            end
+        end
+    end
+end
+
+local function resetCoinSize(coin)
+    if enlargedCoins[coin] then
+        coin.Size = enlargedCoins[coin]
+        enlargedCoins[coin] = nil
+    end
+end
+
+local function setupTwoLife()
+    if not twoLifeEnabled then return end
+    if not character then return end
+    
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid then return end
+    
+    humanoid.MaxHealth = 500
+    humanoid.Health = 500
+    
+    spawn(function()
+        while twoLifeEnabled and character and character.Parent do
+            if humanoid.Health < 400 then
+                humanoid.Health = 400
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+
+spawn(function()
+    while true do
+        if coinAuraEnabled then
+            applyCoinAura()
+        end
+        task.wait(0.3)
+    end
+end)
+
+local function flyTo(pos, speed)
+	if not rootPart or not rootPart.Parent then return end
+	local distance = (pos - rootPart.Position).Magnitude
+	local duration = distance / speed
+	local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+	local goal = {CFrame = CFrame.new(pos)}
+	local tween = TweenService:Create(rootPart, tweenInfo, goal)
+	tween:Play()
+	tween.Completed:Wait()
+end
+
+local speedClickCooldown = 0
+
+toggleBtn.MouseButton1Click:Connect(function()
+	isActive = not isActive
+	toggleBtn.Text = isActive and "Auto: ON" or "Auto: OFF"
+	toggleBtn.BackgroundColor3 = isActive and Color3.fromRGB(11, 230, 30) or Color3.fromRGB(82, 82, 82)
+
+	if isActive then
+		collected = 0
+		startTime = tick()
+		visitedPositions = {}
+	
+		task.spawn(function()
+			while isActive do
+				local elapsed = tick() - startTime
+				timerLabel.Text = "Time: "..math.floor(elapsed).."s"
+				local rate = elapsed>0 and math.floor((collected/elapsed)*3600) or 0
+				rateLabel.Text = "Rate: "..rate.."/h"
+				task.wait(0.1)
+			end
+		end)
+	
+		task.spawn(function()
+			while isActive do
+				character = player.Character or player.CharacterAdded:Wait()
+				rootPart = character:FindFirstChild("HumanoidRootPart")
+				
+				if twoLifeEnabled then setupTwoLife() end
+				if coinAuraEnabled then applyCoinAura() end
+				
+				if rootPart and rootPart.Parent then
+					local closest, shortest = nil, math.huge
+					for _, obj in ipairs(workspace:GetDescendants()) do
+						if obj:IsA("BasePart") and obj.Name=="Coin_Server" and not visitedPositions[obj] then
+							local dist=(obj.Position-rootPart.Position).Magnitude
+							if dist<shortest and dist<250 then
+								closest=obj
+								shortest=dist
+							end
+						end
+					end
+					
+					if closest and closest.Parent and closest:IsDescendantOf(workspace) then
+						local targetPos = closest.Position + Vector3.new(0, 1, 0)
+						flyTo(targetPos, flySpeed)
+						
+						task.wait(0.3)
+						
+						if not closest.Parent or not closest:IsDescendantOf(workspace) then
+							visitedPositions[closest]=true
+							collected+=1
+							counterLabel.Text="Candies: "..collected
+							resetCoinSize(closest)
+						end
+					end
+				end
+			
+				if autoResetEnabled then
+					local coinTextLabel
+					local mainGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("MainGUI")
+					if mainGui then
+						local gameGui = mainGui:FindFirstChild("Game")
+						local coinBags = gameGui and gameGui:FindFirstChild("CoinBags")
+						local container = coinBags and coinBags:FindFirstChild("Container")
+						local candy = container and container:FindFirstChild("Candy")
+						local currencyFrame = candy and candy:FindFirstChild("CurrencyFrame")
+						local icon = currencyFrame and currencyFrame:FindFirstChild("Icon")
+						coinTextLabel = icon and icon:FindFirstChild("Coins")
+					end
+
+					if coinTextLabel then
+						local coins = tonumber(coinTextLabel.Text)
+						if coins and coins>=40 and character then
+							character:BreakJoints()
+						end
+					end
+				end
+
+				task.wait(0.1)
+			end
+		end)
+	end
+end)
+
+antiAfkBtn.MouseButton1Click:Connect(function()
+	antiAfkEnabled = not antiAfkEnabled
+	antiAfkBtn.Text = antiAfkEnabled and "AFK: ON" or "AFK: OFF"
+	antiAfkBtn.BackgroundColor3 = antiAfkEnabled and Color3.fromRGB(30, 150, 230) or Color3.fromRGB(82, 82, 82)
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	if tick() - speedClickCooldown < 0.3 then return end
+	speedClickCooldown = tick()
+	
+	flySpeed+=1
+	if flySpeed>25 then flySpeed=10 end
+	speedBtn.Text="Speed: "..flySpeed
+	
+	speedBtn.BackgroundColor3 = Color3.fromRGB(30, 150, 230)
+	task.wait(0.1)
+	speedBtn.BackgroundColor3 = Color3.fromRGB(82, 82, 82)
+end)
+
+autoResetBtn.MouseButton1Click:Connect(function()
+	autoResetEnabled = not autoResetEnabled
+	autoResetBtn.Text = autoResetEnabled and "AutoReset: ON" or "AutoReset: OFF"
+	autoResetBtn.BackgroundColor3 = autoResetEnabled and Color3.fromRGB(230, 150, 30) or Color3.fromRGB(82, 82, 82)
+end)
+
+auraBtn.MouseButton1Click:Connect(function()
+	coinAuraEnabled = not coinAuraEnabled
+	auraBtn.Text = coinAuraEnabled and "AURA: ON" or "AURA: OFF"
+	auraBtn.BackgroundColor3 = coinAuraEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(82, 82, 82)
+	
+	if not coinAuraEnabled then
+		for coin, originalSize in pairs(enlargedCoins) do
+			if coin.Parent then
+				coin.Size = originalSize
+			end
+		end
+		enlargedCoins = {}
+	end
+end)
+
+twoLifeBtn.MouseButton1Click:Connect(function()
+	twoLifeEnabled = not twoLifeEnabled
+	twoLifeBtn.Text = twoLifeEnabled and "2LIFE: ON" or "2LIFE: OFF"
+	twoLifeBtn.BackgroundColor3 = twoLifeEnabled and Color3.fromRGB(255, 0, 150) or Color3.fromRGB(82, 82, 82)
+	
+	if twoLifeEnabled then
+		setupTwoLife()
+	end
+end)
+
+player.Idled:Connect(function()
+	if antiAfkEnabled then
+		task.spawn(function()
+			VirtualUser:Button2Down(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+			task.wait(1)
+			VirtualUser:Button2Up(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+		end)
+	end
+end)
+
+player.CharacterAdded:Connect(function(char)
+    task.wait(1)
+    if twoLifeEnabled then setupTwoLife() end
+    enlargedCoins = {}
+end)
